@@ -1,7 +1,7 @@
 import unittest
 
-from src.menu import check_budget
-from src.preorder import kitchen_summary
+from domain.menu import check_budget
+from domain.preorder import kitchen_summary
 
 
 class TestKitchenSummary(unittest.TestCase):
@@ -30,7 +30,7 @@ class TestKitchenSummary(unittest.TestCase):
 
 class TestBudgetStatus(unittest.TestCase):
     def test_ok(self):
-        costs = {m["day"]: {"A": 100, "B": 120} for m in __import__("src.menu", fromlist=["get_menu"]).get_menu()}
+        costs = {m["day"]: {"A": 100, "B": 120} for m in __import__("domain.menu", fromlist=["get_menu"]).get_menu()}
         report = check_budget(costs)
         self.assertFalse(report["has_unknown"])
         self.assertFalse(report["has_over_limit"])

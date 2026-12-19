@@ -7,7 +7,7 @@ import sys
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from src.ai_menu import (
+from services.ai_menu import (
     generate_menu,
     is_configured,
     normalize_menu,

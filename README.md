@@ -1,171 +1,248 @@
-# Умная столовая
+<div align="center">
 
-«Умная столовая» — демонстрационный прототип для школьной столовой. Ученики выбирают блюдо только в Telegram-боте;
-сайт — рабочий кабинет кухни и управляющих с меню, сводкой, остатками, экономикой и контролем себестоимости.
+# Умная столовая · Smart Canteen
 
-## Основные функции
+**ИИ-система для школьной столовой: меню по жалобам учеников, предзаказ в Telegram и расчёт экономии на отходах**
 
-- Меню на 5 учебных дней, по 2 блюда на день, вегетарианский вариант.
-- Предзаказ ученика в Telegram: выбор A/B, просмотр, изменение и отмена; данные сохраняются в SQLite.
-- Сводка для повара: порции A/B, вегетарианские, не ответившие, резерв 5%, итого.
-- Ручной ввод фактических остатков и история измерений.
-- Экономические расчёты потерь и сценариев снижения отходов.
-- Проверка себестоимости с явным статусом при неизвестных ценах.
-- Необязательная генерация меню через внешнюю языковую модель.
-- Сайт только для управляющих и кухни; Telegram разделяет сценарии ученика и сотрудника кухни.
+**AI system for a school canteen: menu built from student complaints, Telegram pre-orders and a food-waste savings model**
 
-## Установка
+[![CI](https://github.com/KulakovVladislav/smart-canteen/actions/workflows/ci.yml/badge.svg)](https://github.com/KulakovVladislav/smart-canteen/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Streamlit-UI-FF4B4B?logo=streamlit&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-storage-003B57?logo=sqlite&logoColor=white)
+![Telegram Bot API](https://img.shields.io/badge/Telegram-Bot_API-26A5E4?logo=telegram&logoColor=white)
+![License: MIT](https://img.shields.io/badge/License-MIT-green)
+
+🥈 **2 место из 89 команд** · хакатон «AI-Стартап: Школьный бюджет под контролем», КГИПИ (INAI.KG), Бишкек, ноябрь 2026
+
+🥈 **2nd place of 89 teams** · “AI Startup: School Budget Under Control” hackathon, KGIPI (INAI.KG), Bishkek, November 2026
+
+[Русский](#русский) · [English](#english)
+
+</div>
+
+<!--
+Скриншоты: положите файлы в docs/screenshots/ и уберите этот комментарий.
+![Кабинет кухни](docs/screenshots/dashboard.png)
+![Telegram-бот](docs/screenshots/bot.png)
+-->
+
+---
+
+## Русский
+
+### Задача
+
+По данным кейса школа выбрасывает в среднем **26,6% закупленной еды**: от 8% в пятницу до 55% в среду. При бюджете
+закупки 70 000 сом в день это около **93 100 сом в неделю**. Из 300 комментариев учеников 45% жалоб приходится на рыбу и
+рис, 25% на кашу, 15% на макароны, 10% на отсутствие вегетарианских блюд и 5% на очереди.
+
+Потолок себестоимости 140 сом × 500 обедающих равен всему дневному бюджету. Поэтому экономить можно не на удешевлении
+блюд, а на том, чтобы не готовить порции, которые выбросят.
+
+### Решение
+
+Замкнутый цикл: жалобы → новое меню → предзаказ → сводка повару → фактические остатки → поправка меню.
+
+```mermaid
+flowchart LR
+    A[Жалобы учеников<br/>и отходы по дням] --> B[ИИ-генерация меню<br/>с проверкой ограничений]
+    B --> C[Telegram-бот:<br/>ученик выбирает A или B]
+    C --> D[Сводка для повара<br/>к 09:00 + резерв 5%]
+    D --> E[Ввод фактических<br/>остатков]
+    E --> A
+```
+
+### Возможности
+
+- **Telegram-бот с ролями.** Ученик видит меню, заказывает, меняет и отменяет блюдо. Сотрудник кухни получает сводку и
+  вносит остатки. Роль определяется по Telegram ID, чужое действие бот вежливо отклоняет.
+- **Утренняя рассылка по расписанию.** Ученикам приходит меню с кнопками, кухне сводка на день. Повторный запуск процесса
+  не дублирует рассылку: факт отправки хранится в SQLite.
+- **Кабинет кухни на Streamlit.** Обзор, меню на неделю, сводка для повара, фактические остатки, экономика, проверка
+  себестоимости и генерация меню. Вход по коду доступа, если он задан.
+- **Генерация меню через LLM.** Системный промпт из шести блоков: роль, контекст школы, данные, жёсткие ограничения,
+  порядок работы, правила честности. Ответ модели разбирается, нормализуется и проверяется по потолку 140 сом. Работает с
+  Gemini и OpenAI-совместимыми API. Без ключа приложение использует сохранённое меню и прямо пишет, что ИИ недоступен.
+- **Проверка себестоимости.** Неизвестная цена получает статус «недостаточно данных» вместо выдуманного числа.
+- **Экономическая модель.** Потери по дням, утилизация, три сценария снижения отходов.
+
+### Экономика (модельный расчёт по условиям кейса)
+
+| Сценарий | Отходы | Экономия в неделю | Экономия за год (35 недель) |
+|---|---:|---:|---:|
+| Осторожный | 15% | 40 600 сом | 1 421 000 сом |
+| Средний | 10% | 58 100 сом | 2 033 500 сом |
+| Цель кейса | 5% | 75 600 сом | 2 646 000 сом |
+
+Это сценарии, а не измеренный результат. Допущения и ограничения расчёта описаны в
+[docs/economics_review.md](docs/economics_review.md).
+
+### Стек
+
+Python 3.11+, Streamlit, SQLite (`sqlite3`), Telegram Bot API через `urllib` без сторонних библиотек, Gemini или
+OpenAI-совместимый LLM API, `unittest`, GitHub Actions. Единственная внешняя зависимость — Streamlit.
+
+### Архитектура
+
+```
+domain/          предметная логика: меню, предзаказ, экономика, отходы
+repositories/    SQLite: заказы, себестоимость, остатки, меню, подписчики, задания планировщика
+services/        генерация меню через LLM, Telegram-бот
+ui/streamlit/    веб-кабинет кухни
+prompts/         системный промпт
+data/            данные кейса: отходы по дням, жалобы учеников
+docs/            концепция, экономика, сценарии бота, ADR
+tests/           170 тестов
+app.py           CLI · web_app.py — веб · bot.py — бот
+```
+
+### Быстрый старт
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
+git clone https://github.com/KulakovVladislav/smart-canteen.git
+cd smart-canteen
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-```
-
-Настройки удобно держать в `.env` (файл исключён из Git):
-
-```bash
 cp .env.example .env
+
+streamlit run web_app.py   # веб-кабинет: http://localhost:8501
+python app.py all          # меню, сводка, проверка бюджета и экономика в терминале
+python -m unittest         # тесты
 ```
 
-## Запуск
-
-Если системный Python не содержит установленных зависимостей, используйте интерпретатор виртуального окружения:
-`.venv/bin/python` и `.venv/bin/streamlit`.
-
-Веб-приложение:
+Telegram-бот (нужен токен от @BotFather в `.env`):
 
 ```bash
-streamlit run web_app.py
+python bot.py              # запуск бота
+python bot.py schedule     # утренняя рассылка по расписанию (по умолчанию 09:00)
+python bot.py check        # проверить подключение к Telegram
 ```
 
-Интерфейс откроется по адресу `http://127.0.0.1:8501` (также доступен как `http://localhost:8501`). Сервер слушает
-только локальный интерфейс и недоступен из локальной сети.
+Все команды бота, роли и тексты: [docs/bot_dialog.md](docs/bot_dialog.md). Переменные окружения:
+[.env.example](.env.example).
 
-Командная строка:
+### Ограничения
+
+Это прототип для хакатона, а не готовый продукт. Нет полноценных учётных записей, HTTPS и резервного копирования базы.
+Бот не собирает персональные данные учеников: хранится только технический ID чата. Цены блюд в меню — допущения для
+проверки.
+
+### Команда
+
+**IndiBros** · Владислав Кулаков ([@KulakovVladislav](https://github.com/KulakovVladislav)) — код, промпты,
+Telegram-бот и веб-кабинет · Рамис.
+
+Разработка шла с ИИ-агентами (Kilo Code): их роли и правила лежат в `.kilo/agents/` и [AGENTS.md](AGENTS.md).
+
+---
+
+## English
+
+### Problem
+
+According to the case data, the school throws away **26.6% of purchased food** on average, from 8% on Friday to 55% on
+Wednesday. With a daily food budget of 70,000 KGS, that is about **93,100 KGS a week**. Of 300 student comments, 45% are
+about fish and rice, 25% about porridge, 15% about pasta, 10% about the lack of vegetarian options and 5% about queues.
+
+The cost ceiling of 140 KGS × 500 diners equals the whole daily budget. So the money is saved not by making dishes
+cheaper, but by not cooking portions that end up in the bin.
+
+### Solution
+
+A closed loop: complaints → new menu → pre-order → kitchen summary → actual leftovers → menu correction.
+
+```mermaid
+flowchart LR
+    A[Student complaints<br/>and daily waste] --> B[LLM menu generation<br/>with constraint checks]
+    B --> C[Telegram bot:<br/>student picks A or B]
+    C --> D[Kitchen summary<br/>by 09:00 + 5% buffer]
+    D --> E[Actual leftovers<br/>logged]
+    E --> A
+```
+
+### Features
+
+- **Role-based Telegram bot.** Students view the menu and place, change or cancel an order. Kitchen staff get the
+  summary and log leftovers. Roles come from Telegram IDs; actions of the other role are politely refused.
+- **Scheduled morning broadcast.** Students get the menu with buttons, the kitchen gets the day's summary. Restarting the
+  process does not resend it: completed runs are stored in SQLite.
+- **Streamlit kitchen dashboard.** Overview, weekly menu, cook's summary, leftovers, economics, cost check and menu
+  generation, behind an optional access code.
+- **LLM menu generation.** A six-part system prompt: role, school context, data, hard constraints, workflow and honesty
+  rules. The model's answer is parsed, normalised and checked against the 140 KGS ceiling. Works with Gemini and
+  OpenAI-compatible APIs. Without a key, the app falls back to the saved menu and says that AI is unavailable.
+- **Cost check.** An unknown price gets an explicit “not enough data” status instead of an invented number.
+- **Economics model.** Losses by day, disposal costs and three waste-reduction scenarios.
+
+### Economics (model based on the case data)
+
+| Scenario | Waste | Savings per week | Savings per year (35 weeks) |
+|---|---:|---:|---:|
+| Cautious | 15% | 40,600 KGS | 1,421,000 KGS |
+| Medium | 10% | 58,100 KGS | 2,033,500 KGS |
+| Case target | 5% | 75,600 KGS | 2,646,000 KGS |
+
+These are scenarios, not measured results. Assumptions and limits are in
+[docs/economics_review.md](docs/economics_review.md) (in Russian).
+
+### Tech stack
+
+Python 3.11+, Streamlit, SQLite (`sqlite3`), Telegram Bot API over `urllib` with no bot library, Gemini or an
+OpenAI-compatible LLM API, `unittest`, GitHub Actions. Streamlit is the only external dependency.
+
+### Architecture
+
+```
+domain/          business logic: menu, pre-orders, economics, waste
+repositories/    SQLite: orders, dish costs, leftovers, menu, subscribers, scheduler jobs
+services/        LLM menu generation, Telegram bot
+ui/streamlit/    kitchen web dashboard
+prompts/         system prompt
+data/            case data: waste by day, student complaints
+docs/            concept, economics, bot flows, ADRs
+tests/           170 tests
+app.py           CLI · web_app.py — web · bot.py — bot
+```
+
+### Quick start
 
 ```bash
-python app.py all
-python app.py menu
-python app.py preorder
-python app.py budget-check
-python app.py demo                             # заменить локальные демо-данные единым набором для презентации
+git clone https://github.com/KulakovVladislav/smart-canteen.git
+cd smart-canteen
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+
+streamlit run web_app.py   # dashboard: http://localhost:8501
+python app.py all          # menu, summary, budget check and economics in the terminal
+python -m unittest         # tests
 ```
 
-Тесты:
+Telegram bot (needs a token from @BotFather in `.env`):
 
 ```bash
-python -m unittest
+python bot.py              # run the bot
+python bot.py schedule     # scheduled morning broadcast (09:00 by default)
+python bot.py check        # check the Telegram connection
 ```
 
-## База данных
+Bot commands, roles and texts: [docs/bot_dialog.md](docs/bot_dialog.md) (in Russian). Environment variables:
+[.env.example](.env.example).
 
-SQLite-база: `data/smart_canteen.db` (создаётся автоматически). Файлы базы исключены из Git.
+### Limitations
 
-## Настройка ИИ (необязательно)
+This is a hackathon prototype, not a finished product. There are no full user accounts, HTTPS or database backups. The
+bot collects no personal data from students, only a technical chat ID. Dish prices in the menu are assumptions to be
+checked.
 
-Задайте переменные окружения:
+### Team
 
-```bash
-export AI_API_KEY=...
-export AI_BASE_URL=https://api.openai.com/v1   # необязательно
-export AI_MODEL=gpt-4o-mini                    # необязательно
-```
+**IndiBros** · Vladislav Kulakov ([@KulakovVladislav](https://github.com/KulakovVladislav)): code, prompts, Telegram bot
+and dashboard · Ramis.
 
-Если ключ не задан, приложение работает на сохранённом или встроенном меню и честно сообщает, что ИИ недоступен.
+Built with AI coding agents (Kilo Code); their roles and rules are in `.kilo/agents/` and [AGENTS.md](AGENTS.md).
 
-## Telegram-бот: ученики и кухня
+---
 
-```bash
-export TELEGRAM_BOT_TOKEN=...
-export TELEGRAM_ADMIN_IDS=123456789            # через запятую
-export CANTEEN_EXPECTED_DINERS=500            # необязательно
-python bot.py                                  # polling
-python bot.py broadcast                        # разовая утренняя рассылка (меню + сводка)
-python bot.py schedule                         # планировщик (по умолчанию в 09:00)
-python bot.py check                            # безопасно проверить подключение (getMe)
-python bot.py commands                         # синхронизировать меню команд по ролям
-```
-
-Роль определяется по Telegram ID: ID из `TELEGRAM_ADMIN_IDS` — сотрудник кухни, остальные — ученики.
-
-| Возможность | Ученик | Кухня |
-|---|---|---|
-| Меню на учебный день | с выбором блюда | только просмотр |
-| Заказ, изменение, отмена | да | нет |
-| Сводка `/summary` | нет | да |
-| Остатки `/leftover`, история | нет | да |
-| Утренняя рассылка | меню с кнопками | сводка на сегодня |
-
-Попытка чужого действия не ломает сценарий: бот отвечает пояснением и возвращает клавиатуру своей роли.
-
-Команды ученика: `/start`, `/menu`, `/order`, `/myorder`, `/cancel`, `/stop`, `/help`.
-Команды кухни: `/start`, `/summary [YYYY-MM-DD]`, `/leftover [кг порции примечание]`, `/menu`, `/help`.
-
-Кнопки Telegram-меню команд синхронизируются командой `bot.py commands` (она же вызывается при старте `bot.py run`):
-ученический набор ставится по умолчанию, кухонный — персонально для каждого ID из `TELEGRAM_ADMIN_IDS`. После правки
-`.env` перезапустите бота.
-
-Подробные сценарии, тексты и состояния кнопок: `docs/bot_dialog.md`.
-
-### Фото в боте
-
-Изображения лежат в `assets/bot/` и загружаются в Telegram напрямую через `multipart/form-data`, без внешнего CDN.
-Фото дня выбирается по дню недели, фото блюда — по ключевым словам названия (суп, каша, пицца, макароны, рыба, рис,
-запеканка, яйца, салат, гречка, овощи, мясо). Если файла нет или отправка не удалась, бот присылает тот же текст без
-картинки. Переменная `CANTEEN_BOT_IMAGE_URL` переопределяет картинку главного экрана.
-
-### Рассылка
-
-Утреннее сообщение отправляет ученикам меню с кнопками выбора, а сотрудникам — сводку на текущую дату. `/stop`
-отключает рассылку до следующего `/start`. Планировщик помнит успешный запуск за дату в SQLite, поэтому перезапуск
-процесса не повторяет рассылку.
-
-### Переменные окружения
-
-Шаблон — `.env.example`. Файл `.env` читает `bot.py`; Streamlit и CLI берут значения из окружения процесса.
-
-| Переменная | Назначение | По умолчанию |
-|---|---|---|
-| `TELEGRAM_BOT_TOKEN` | токен бота от @BotFather | — |
-| `TELEGRAM_ADMIN_IDS` | ID сотрудников кухни через запятую | пусто |
-| `CANTEEN_EXPECTED_DINERS` | ожидаемое число питающихся для сводки | `500` |
-| `CANTEEN_BOT_IMAGE_URL` | внешнее фото главного экрана бота | локальный `welcome.jpg` |
-| `CANTEEN_BROADCAST_HOUR` / `CANTEEN_BROADCAST_MINUTE` | время планировщика | `9` / `0` |
-| `CANTEEN_WEB_ACCESS_CODE` | код входа на сайт | без кода, только локально |
-| `AI_API_KEY`, `AI_MODEL`, `AI_BASE_URL`, `AI_PROVIDER` | необязательная генерация меню | — |
-
-## Архитектура
-
-Канонические модули:
-
-- `domain/menu.py`, `domain/preorder.py`, `domain/economics.py`, `domain/waste_calc.py` — предметная логика.
-- `repositories/storage.py`, `repositories/database.py` — SQLite: заказы, стоимости, остатки, меню.
-- `services/ai_menu.py` — необязательная генерация меню через OpenAI-совместимый API.
-- `services/telegram_bot.py` — Telegram-бот: предзаказы учеников и быстрые действия кухни в одном защищённом по ролям интерфейсе.
-- `ui/streamlit/main.py` — Streamlit-интерфейс и стили.
-- `app.py` — CLI, `web_app.py` — точка входа веб-приложения.
-
-Совместимость: `src/*` — тонкие обёртки-алиасы над каноническими модулями. Отдельные устаревшие имена функций в
-канонических модулях могут выдавать `DeprecationWarning`.
-
-## Проверки
-
-```bash
-python3 -m unittest
-python3 app.py all
-```
-
-## Ограничения безопасности
-
-- Локальный демонстрационный прототип: нет полноценных учётных записей, паролей и журнала доступа.
-- Веб-приложение предназначено только для управляющих и кухни. При заданном `CANTEEN_WEB_ACCESS_CODE` оно запрашивает
-код перед входом; без него работает в локальном демонстрационном режиме. При доступе из локальной сети включайте код
-обязательно.
-- В Telegram роль определяется по ID из `TELEGRAM_ADMIN_IDS`: действия кухни недоступны остальным пользователям, а
-ученик может изменить или отменить только свой заказ. Бот хранит технический chat ID `TG-<id>` и не запрашивает имя,
-класс и другие персональные данные. `/stop` отключает рассылку.
-- Токен бота и список администраторов храните в `.env` (файл исключён из Git) и не публикуйте.
-- Не публикуйте приложение без проверки безопасности.
-- Перед реальным развёртыванием необходимо закрыть: аутентификацию, защиту данных, HTTPS, резервное копирование БД,
-  аудит доступа, проверку развёртывания.
+Licensed under the [MIT License](LICENSE).

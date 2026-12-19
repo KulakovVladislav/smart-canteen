@@ -6,7 +6,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from src.menu import check_budget, get_menu, validate_menu
+from domain.menu import check_budget, get_menu, validate_menu
 
 
 class TestCostFormats(unittest.TestCase):

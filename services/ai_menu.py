@@ -383,9 +383,9 @@ def __getattr__(name):
         import warnings
 
         warnings.warn(
-            f"src.ai_menu.{name} is deprecated; use the canonical name instead.",
+            f"services.ai_menu.{name} is deprecated; use the canonical name instead.",
             DeprecationWarning,
             stacklevel=2,
         )
         return _DEPRECATED_ALIASES[name]
-    raise AttributeError(f"module 'src.ai_menu' has no attribute {name!r}")
+    raise AttributeError(f"module 'services.ai_menu' has no attribute {name!r}")

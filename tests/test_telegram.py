@@ -13,8 +13,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-import src.telegram_bot as tb
-from src.storage import (
+import services.telegram_bot as tb
+from repositories.storage import (
     get_leftovers,
     get_orders,
     get_subscribers,

@@ -6,7 +6,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from src.preorder import count_preorders, format_summary, SAMPLE_PREORDERS
+from domain.preorder import count_preorders, format_summary, SAMPLE_PREORDERS
 
 
 class TestPreorder(unittest.TestCase):

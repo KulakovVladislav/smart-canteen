@@ -8,7 +8,7 @@ import sys
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from src.storage import get_leftovers, init_db, reset_demo_data, save_leftover
+from repositories.storage import get_leftovers, init_db, reset_demo_data, save_leftover
 
 
 class TestLeftovers(unittest.TestCase):

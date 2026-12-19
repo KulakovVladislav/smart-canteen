@@ -5,13 +5,13 @@ import os
 import tempfile
 import unittest
 
-from src.menu import (
+from domain.menu import (
     MENU,
     get_active_menu,
     is_vegetarian_dish,
     vegetarian_letters_for_day,
 )
-from src.storage import (
+from repositories.storage import (
     get_dish_costs,
     get_leftovers,
     init_db,
@@ -20,8 +20,8 @@ from src.storage import (
     save_leftover,
     save_menu,
 )
-from src.telegram_bot import handle_update
-from src.waste_calc import load_waste
+from services.telegram_bot import handle_update
+from domain.waste_calc import load_waste
 
 
 class TestActiveMenuVegetarian(unittest.TestCase):
@@ -90,7 +90,7 @@ class TestStorageLimitAndCost(unittest.TestCase):
 
 class TestWasteCsvValidation(unittest.TestCase):
     def test_missing_file_raises(self):
-        import src.waste_calc as wc
+        import domain.waste_calc as wc
 
         original = wc.CSV_PATH
         wc.CSV_PATH = "/nonexistent/path/waste_by_day.csv"
@@ -102,7 +102,7 @@ class TestWasteCsvValidation(unittest.TestCase):
 
     def test_bad_column_raises(self):
         import csv
-        import src.waste_calc as wc
+        import domain.waste_calc as wc
 
         d = tempfile.mkdtemp()
         path = os.path.join(d, "waste_by_day.csv")
@@ -142,12 +142,12 @@ class TestTelegramDateValidation(unittest.TestCase):
             }
         }
         handle_update(upd, token=None, db_path=self.db)
-        from src.storage import get_orders
+        from repositories.storage import get_orders
 
         self.assertEqual(len(get_orders("not-a-date", db_path=self.db)), 0)
 
     def test_student_can_save_order_in_telegram(self):
-        from src.telegram_bot import next_school_day
+        from services.telegram_bot import next_school_day
 
         target = next_school_day().isoformat()
         upd = {
@@ -159,7 +159,7 @@ class TestTelegramDateValidation(unittest.TestCase):
             }
         }
         handle_update(upd, token=None, db_path=self.db)
-        from src.storage import get_orders
+        from repositories.storage import get_orders
 
         orders = get_orders(target, db_path=self.db)
         self.assertEqual(len(orders), 1)
